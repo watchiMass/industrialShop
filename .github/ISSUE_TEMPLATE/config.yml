@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: industrialShop Jira backlog
+    url: https://massimatheodorejeriel.atlassian.net/jira/software/projects/DEVOPS/boards/2
+    about: All work is tracked in Jira. Open the DEVOPS project to view or create tickets.
