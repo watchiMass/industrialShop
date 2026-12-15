@@ -1,44 +1,35 @@
-# Copyright 2020 Google LLC
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#      http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-
-# Define a default value so it's not empty if the builder fails to provide it
 ARG BUILDPLATFORM=linux/amd64
 
-FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 AS builder
+# Build stage
+FROM --platform=$BUILDPLATFORM golang:1.27.1 AS base
+
 ARG TARGETOS=linux
 ARG TARGETARCH=amd64
+
+FROM base AS builder
+
 WORKDIR /src
 
-# restore dependencies
 COPY go.mod go.sum ./
+
 RUN go mod download
+
 COPY . .
 
-# Skaffold passes in debug-oriented compiler flags
-ARG SKAFFOLD_GO_GCFLAGS
-RUN GOOS=${TARGETOS} GOARCH=${TARGETARCH} CGO_ENABLED=0 go build -ldflags="-s -w" -gcflags="${SKAFFOLD_GO_GCFLAGS}" -o /go/bin/frontend .
+RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -ldflags="-s -w" -o /go/bin/frontend .
 
-FROM gcr.io/distroless/static
+# Runtime stage
+FROM gcr.io/distroless/static-debian13:nonroot
+
 WORKDIR /src
+
 COPY --from=builder /go/bin/frontend /src/server
+
+USER nonroot:nonroot
+
 COPY ./templates ./templates
 COPY ./static ./static
 
-# Definition of this variable is used by 'skaffold debug' to identify a golang binary.
-# Default behavior - a failure prints a stack trace for the current goroutine.
-# See https://golang.org/pkg/runtime/
-ENV GOTRACEBACK=single
-
 EXPOSE 8080
-ENTRYPOINT ["/src/server"]
+
+ENTRYPOINT [ "/src/server" ]
