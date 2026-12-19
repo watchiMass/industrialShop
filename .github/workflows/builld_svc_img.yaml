@@ -1,0 +1,35 @@
+name: Build service images
+
+on:
+  pull_request:
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        service: [ adservice, cartservice, "checkoutservice", currencyservice, emailservice, frontend, loadgenerator, paymentservice, productcatalogservice, recommendationservice, shippingservice, shoppingassistantservice]
+        include:
+          - service: cartservice
+            context: ./src/cartservice/src
+            dockerfile: src/cartservice/src/Dockerfile
+          
+          
+      
+
+    runs-on: ubuntu-latest
+
+    steps:
+
+    - name: Check out repository
+      uses: actions/checkout@v4
+
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v3
+
+    - name: Build services
+      uses: docker/build-push-action@v6
+      with:
+        context: ${{ matrix.context || format('src/{0}', matrix.service) }}
+        file: ${{ matrix.dockerfile || format('src/{0}/Dockerfile', matrix.service) }}
+        push: false
+        tags: industrialshop/${{ matrix.service }}:v1
